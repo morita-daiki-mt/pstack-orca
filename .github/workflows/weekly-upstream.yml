@@ -1,0 +1,86 @@
+name: Weekly upstream review
+
+on:
+  schedule:
+    - cron: "17 0 * * 1" # Monday 09:17 JST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: weekly-upstream-review
+
+jobs:
+  review:
+    if: github.repository == 'morita-daiki-mt/pstack-orca' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check the port and rebuild bundled skills
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --no-tags "https://github.com/$GITHUB_REPOSITORY.git" fork
+          cd fork
+          git switch --detach "$GITHUB_SHA"
+          git fetch --no-tags https://github.com/Tauri-EPO/pstack-orca.git HEAD
+          port=$(git rev-parse FETCH_HEAD)
+          # Review port changes first. Never execute a new upstream generator here.
+          if ! git merge-base --is-ancestor "$port" HEAD; then
+            git diff --quiet "HEAD...$port" -- .github || {
+              echo "::error::Upstream changed GitHub configuration. Review manually."
+              exit 1
+            }
+            echo "branch=sync/orca-$port" >> "$GITHUB_ENV"
+            echo "candidate=$port" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          git clone --depth 1 https://github.com/cursor/plugins.git ../plugins
+          git clone --depth 1 https://github.com/mattpocock/skills.git ../matt
+          if [[ -n "$(find ../plugins ../matt -type l -print -quit)" ]]; then
+            echo "::error::Review upstream symbolic links before rebuilding."
+            exit 1
+          fi
+          node scripts/build-tree.mjs ../plugins ../matt
+          node scripts/build-tree.mjs ../plugins ../matt --check
+          git add -A -- tree
+          # Ignore revisions that only changed files outside the bundle.
+          if git diff --cached --quiet -- tree ':!tree/VERSION' &&
+             [[ "$(head -1 tree/VERSION)" == "$(git show HEAD:tree/VERSION | head -1)" ]]; then
+            echo "No changes to bundled skills." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m 'Update bundled pstack and Matt Pocock skills'
+          echo "branch=sync/skills-$(git rev-parse HEAD:tree)" >> "$GITHUB_ENV"
+          echo "candidate=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Open a review PR in this fork
+        if: env.candidate != ''
+        working-directory: fork
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Leave an open review untouched and skip a previously declined revision.
+          existing=$(gh pr list --repo "$GH_REPO" --base main --state open --json headRefName,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository == false and (.headRefName | startswith("sync/"))) | .headRefName')
+          past=$(gh pr list --repo "$GH_REPO" --head "$branch" --state all --json number --jq 'length')
+          if [[ -n "$existing" || "$past" != 0 ]]; then
+            echo "Pending or previously reviewed update. No PR created." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh auth setup-git
+          if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+            git diff --exit-code --quiet "origin/$branch" "$candidate"
+          else
+            git push origin "$candidate:refs/heads/$branch"
+          fi
+          gh pr create --repo "$GH_REPO" --base main --head "$branch" \
+            --title "上流の更新を確認する（${branch:5:15}）" \
+            --body "変更内容、実行コマンド、外部通信、ライセンスを確認してから手動でマージしてください。Orca 本体側の更新はマージコミットで取り込んでください。ローカル環境への反映は別途必要です。" >> "$GITHUB_STEP_SUMMARY"
