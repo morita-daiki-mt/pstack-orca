@@ -12,6 +12,28 @@ permissions:
 concurrency: weekly-upstream-review
 
 jobs:
+  reference:
+    if: github.repository == 'morita-daiki-mt/pstack-orca' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 3
+    steps:
+      - name: Compare the reference port without installing or executing it
+        shell: bash
+        env:
+          REVIEWED: 1522d574b39694baffe8eec01e60bda40b81c230
+        run: |
+          set -euo pipefail
+          repo=https://github.com/posaune0423/pstack-orca
+          latest=$(git ls-remote --exit-code "$repo.git" HEAD | cut -f1)
+          [[ "$latest" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$latest" == "$REVIEWED" ]]; then
+            echo 'Reference port unchanged.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "[Review reference changes]($repo/compare/$REVIEWED...$latest)" >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::Reference port has changed. No files imported."
+          fi
+
   review:
     if: github.repository == 'morita-daiki-mt/pstack-orca' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04

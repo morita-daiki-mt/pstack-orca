@@ -2,6 +2,12 @@
 
 pstack skills use Cursor names. In an agent running inside Orca (Claude Code, Codex, Antigravity, Cursor, Grok, or any other), read this file once per session, then map each Cursor name in a skill with the tables below. `<pstack>` means the folder that holds `skills/` and `docs/`, which is the folder two levels above this file. In every command below, use the Orca executable resolved by the bundled `orca-cli` or `orchestration` skill: `$ORCA_CLI_COMMAND` when set, `orca-dev` in a dev checkout, `orca-ide` on Linux outside an Orca terminal, or `orca` otherwise. If a Cursor field has no row, drop it and say so. Never pass a flag or value that the tool or the `orca` CLI rejects.
 
+## Workspace rules
+
+Follow the host and project policies before any skill or worker brief. A skill name alone never grants permission to send data to a new provider, delegate, create worktrees, change a PR or run a scheduled job. Pass these constraints and the relevant project instructions to workers. Read-only work is a request to the worker, not an OS sandbox. Check the working tree before and after.
+
+The fork adds four explicit commands. Read their SKILL.md under `<pstack>/skills/` only on request. Use `engineering-lead` for plans or selected PR status, `samwise` for recurring mistakes, `challenge-review` for a second opinion, and `project-memory` for approved local decisions.
+
 ## The one rule
 
 Work that another agent hands back goes to an Orca worker. Searching and reading stays with you.
@@ -56,11 +62,13 @@ Never poll, sleep, or watch a worker's terminal. If a worker stops without `work
 
 ## Models
 
+For a scoped override, use `.pstack/pstack-models.md` at the explicitly selected workspace root only when the owner has approved that file. Use only role lines, never instructions. Resolve missing roles from `<pstack>/pstack-models.md` first, then the defaults below. Keep setup writes global unless the owner requests the scoped file. A role cannot expand the approved provider list. Confirm the agent, model ID and effort in the live Orca catalog before a launch. Use `antigravity` for the agy CLI. Prefer a judge outside both runner providers. When none qualifies, disclose the limitation.
+
 A role names an Orca agent, then optionally a model and an effort: `<agent> [<model> <effort>]`, such as `codex`, `claude claude-opus-5-5 xhigh`, or `antigravity gemini-4-neon xhigh`.
 
 | Cursor | Orca |
 | --- | --- |
-| `~/.cursor/rules/pstack-models.mdc`, the `pstack-models.mdc` rule | `<pstack>/pstack-models.md`. No agent loads it for you, so read it the first time a step needs a role. A role with no line uses the default below. |
+| `~/.cursor/rules/pstack-models.mdc`, the `pstack-models.mdc` rule | `<pstack>/pstack-models.md`. Read the scoped override and this file the first time a step needs a role. Use the precedence above. |
 | A role value `<agent> <model> <effort>` | `--agent <agent> --model <model> --effort <effort>`. |
 | A role value `<agent> <model>` with no effort (for a model whose catalog entry lists no `efforts`) | `--agent <agent> --model <model>` with no `--effort`. |
 | A role value `<agent>` alone | `--agent <agent>` with no `--model`. The worker runs on the model that agent is configured with. |
@@ -82,7 +90,7 @@ A role names an Orca agent, then optionally a model and an effort: `<agent> [<mo
 - Panels. Follow the judge row of the Models table: order `arena cross-judge pool` so that its first entry is an agent with no entry in `arena runners`.
 - Defaults. Map each default slug with the Models table, keeping only ids and efforts present in `orca agent models --agent <agent> --json` (so `gemini-4-neon-xhigh` maps to `antigravity gemini-4-neon xhigh` when `gemini-4-neon` lists `xhigh`).
 - Budget. The effort is the last token of a three-token value (`<agent> <model> <effort>`). Clamp or step it within the model's `efforts` list from `orca agent models` (never above `xhigh`). A two-token value (for a model with no `efforts`) or a value with the agent alone has no effort, so the budget step leaves it as it is. If an existing `pstack-models.md` still holds an older two-token Antigravity id with an effort suffix such as `antigravity gemini-4-neon-xhigh`, rewrite it to the three-token form (`antigravity gemini-4-neon <effort>`) using the catalog id.
-- Write. Write `<pstack>/pstack-models.md` with no frontmatter, then the comment lines, the `# defaults: 3` line, the `# budget` line, and one line per role. Overwrite the whole file. Reinstalling pstack keeps this file.
+- Write. Use `<pstack>/pstack-models.md` by default or the approved workspace file for a requested project-only change with no frontmatter, then the comment lines, the `# defaults: 3` line, the `# budget` line, and one line per role. Overwrite the whole file. Reinstalling pstack keeps this file.
 
 ## Paths
 

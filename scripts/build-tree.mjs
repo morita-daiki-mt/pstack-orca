@@ -3,6 +3,7 @@
 // Adapted from scripts/generate-pstack-harness-trees.mjs in cursor/plugins (MIT, Lauren Tan).
 // Usage: node scripts/build-tree.mjs <cursor-plugins-checkout> <mattpocock-skills-checkout> [--check]
 
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve as resolvePath } from "node:path";
@@ -174,7 +175,30 @@ function render() {
     for (const path of walk(dir)) files.set(`skills/${name}/${relative(dir, path).split("\\").join("/")}`, readFileSync(path));
   }
   files.set("LICENSE.cursor-team-kit", readFileSync(join(SOURCE, "cursor-team-kit", "LICENSE")));
-  files.set("VERSION", Buffer.from(`pstack ${version}\ncursor/plugins ${head(SOURCE)}\nmattpocock/skills ${head(MATT)}\n`));
+  // Keep original extensions outside the generated tree. The digest also triggers
+  // the normal installer refresh when only local workflows have changed.
+  const extra = join(ROOT, "extensions", "skills");
+  const digest = createHash("sha256");
+  const reserved = new Set([...files.keys()].filter((key) => key.startsWith("skills/"))
+    .map((key) => key.split("/")[1].toLowerCase()));
+  for (const name of readdirSync(extra).sort()) {
+    if (!statSync(join(extra, name)).isDirectory()) continue;
+    if (!SKILL_NAME.test(name) || name.length > 64 || reserved.has(name)) {
+      throw new Error("Invalid or duplicate extension skill: " + name);
+    }
+    const dir = join(extra, name);
+    const definition = readFileSync(join(dir, "SKILL.md"), "utf8").split("\n---\n")[0];
+    if (!definition.startsWith(`---\nname: ${name}\n`) || !/^disable-model-invocation: true$/m.test(definition)) {
+      throw new Error("Expected a named, manual skill: " + name);
+    }
+    for (const path of walk(dir).sort()) {
+      const key = "skills/" + relative(extra, path).split("\\").join("/");
+      const bytes = readFileSync(path);
+      digest.update(key).update("\0").update(createHash("sha256").update(bytes).digest());
+      files.set(key, bytes);
+    }
+  }
+  files.set("VERSION", Buffer.from(`pstack ${version}\ncursor/plugins ${head(SOURCE)}\nmattpocock/skills ${head(MATT)}\nextensions ${digest.digest("hex")}\n`));
   return files;
 }
 
@@ -209,5 +233,6 @@ if (process.argv.includes("--check")) {
     writeFileSync(join(OUT, path), bytes);
   }
   const wrapped = [...classes.values()].filter(({ wrap }) => wrap).length;
-  console.log(`${skills.length} pstack skills, ${MATT_SKILLS.length} mattpocock skills, ${TEAM_KIT_SKILLS.length} cursor-team-kit skill, ${wrapped} SKILL.md files with the adapter line, ${files.size} files`);
+  const total = [...files.keys()].filter((p) => /^skills\/[^/]+\/SKILL.md$/.test(p)).length;
+  console.log(`${skills.length} pstack skills, ${MATT_SKILLS.length} mattpocock skills, ${TEAM_KIT_SKILLS.length} cursor-team-kit skill, ${total} total skills, ${wrapped} SKILL.md files with the adapter line, ${files.size} files`);
 }

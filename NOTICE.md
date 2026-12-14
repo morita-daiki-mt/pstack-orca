@@ -13,3 +13,9 @@ Five skills in `tree/skills/` (`grilling`, `diagnosing-bugs`, `writing-for-agent
 `tree/skills/deslop` is copied unchanged from [cursor-team-kit](https://github.com/cursor/plugins/tree/main/cursor-team-kit) by Cursor, MIT license, at the same commit as pstack. Its license text is `tree/LICENSE.cursor-team-kit`.
 
 Report a problem with the port here, not to pstack or to mattpocock/skills.
+
+## Fork additions
+
+The four manual workflows in `extensions/skills/`, their helpers, the bot offer command, workspace routing and weekly comparison are original additions. The generator includes these skills in `tree/skills/` and fingerprints them in `tree/VERSION`. The installed adapter includes the fork's routing and workspace rules.
+
+The [other Orca port](https://github.com/posaune0423/pstack-orca/tree/1522d574b39694baffe8eec01e60bda40b81c230) provided examples of use cases. No third-party bot profiles, memories, collection sources or installers from that port are bundled.

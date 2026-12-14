@@ -6,16 +6,55 @@ Five skills by [Matt Pocock](https://github.com/mattpocock/skills) come with it,
 
 The five by Matt Pocock were picked after checking current vendor guidance and measured studies; his spec, ticket, TDD and review flow is left out because pstack covers that ground differently.
 
+## Fork quick start
+
+This fork keeps the original 66 skills and adds four opt-in commands. Use `$name` in Codex or `/name` in Claude Code and Antigravity. Start a fresh session after updating.
+
+| Command | Example |
+| --- | --- |
+| [engineering-lead](extensions/skills/engineering-lead/SKILL.md) | Plan an API and client change, or check CI and review status for explicit GitHub PR URLs. Requires authenticated `gh` for live checks. |
+| [samwise](extensions/skills/samwise/SKILL.md) | Inspect recent changes for one recurring mistake and propose a check that catches it. |
+| [challenge-review](extensions/skills/challenge-review/SKILL.md) | Request an independent second opinion from a different approved provider on this diff. |
+| [project-memory](extensions/skills/project-memory/SKILL.md) | Remember an approved decision or recall decisions for the current workspace. |
+
+These commands retain control in the current conversation. Choose providers before sharing any code. No continuous monitoring, new connector, automatic merge or transcript index is installed. Project memory stores plain JSON under `~/.local/share/pstack-orca/decisions/<hash of canonical working directory>/`. Run it at the same root each time. The save helper does not redact secrets. Remove a record using its returned file path.
+
+### Install a reviewed revision
+
+Use a trusted checkout of this fork with Node 20+. Preview first. Omit agents you do not use. Existing agents that share the install will be refreshed. Do not combine this with a different plugin that manages the same home.
+
+```sh
+node scripts/place.mjs install --agent claude --agent codex --agent antigravity --dry-run
+node scripts/place.mjs install --agent claude --agent codex --agent antigravity
+node scripts/doctor.mjs --home "$HOME"
+```
+
+Use `setup-pstack` to pick live model IDs. To keep two runners and an independent judge, put Claude and Codex on `arena runners` and Antigravity (agy) first on `arena cross-judge pool`. An owner-approved `.pstack/pstack-models.md` at the workspace root can override individual global roles. For example, after checking the agent IDs and granting permission for those providers, these entries use each agent's configured model.
+
+```text
+arena runners: claude, codex
+arena cross-judge pool: antigravity
+interrogate reviewers: codex, claude, antigravity
+```
+
+### Optional Orca bots
+
+Preview with `node scripts/offer-bot.mjs engineering-lead` or `node scripts/offer-bot.mjs samwise` in this checkout. From an existing Orca bot chat on the machine with the skills, add `--offer` to propose a report-only bot. The owner must accept the card. Do not share host paths, credentials or project contents with a remote bot. If the bot cannot read the installed skill, use the regular skill from the workspace instead.
+
+### Maintenance
+
+Edit `extensions/skills/` and rebuild from the pinned sources. The generator rejects duplicate names and records an extension digest in `tree/VERSION`. The weekly workflow checks the Tauri-EPO port and the bundled sources. An independent read-only job compares the other port with the revision in `REVIEWED`. Update that SHA only after review. The job never imports that repository's content.
+
 ## What it does
 
 - Skills are the same text as pstack. One file, [`adapter/orca.md`](./adapter/orca.md), maps the Cursor names in them to Orca.
 - Work that a subagent hands back (code, review, judging) runs as an Orca worker through Orca's bundled `orchestration` skill, so a review panel can seat a different agent in each chair. Searching and reading stays with the agent you are talking to.
 - Steps that need a Cursor-only feature, such as Automations or Bugbot, are skipped with one line.
 
-## Install
+## Alternative plugin install
 
 ```text
-orca plugin install Tauri-EPO/pstack-orca
+orca plugin install morita-daiki-mt/pstack-orca
 ```
 
 Orca asks you to approve it, because the plugin runs code. Then run **pstack: Install or update skills for my agents** from the command palette.
@@ -26,7 +65,7 @@ After that first install the plugin keeps the skills at the version it ships. It
 
 Then, in any agent, run `setup-pstack` once and use `poteto-mode` for work that needs rigor. `setup-pstack` starts by naming each agent that has no stubs, stubs from another version, or stubs from an install before they recorded their skill, and the command that installs them.
 
-Outside Orca, `node scripts/place.mjs install` does the same. Its summary says, per agent, how many stubs are new and how many it rewrote: `codex: 66 skills (1 new, 65 updated)`. `--agent <name>`, once per agent, limits which agents get pstack for the first time; an agent that already has stubs is always updated, because every agent reads the same copy. With `uninstall`, `--agent` removes only those agents' stubs, and the copy stays while another agent still has stubs.
+Outside Orca, `node scripts/place.mjs install` does the same. Its summary says, per agent, how many stubs are new and how many it rewrote: `codex: 70 skills (4 new, 66 updated)`. `--agent <name>`, once per agent, limits which agents get pstack for the first time; an agent that already has stubs is always updated, because every agent reads the same copy. With `uninstall`, `--agent` removes only those agents' stubs, and the copy stays while another agent still has stubs.
 
 `node scripts/doctor.mjs --home <your home folder>` checks an install without writing anything: it counts each agent's stubs and exits non-zero when one is broken, older than the installed copy, or different from what the installer writes now, or when `~/.pstack-orca/docs/harness/orca.md` is missing or differs from this checkout. Stubs from an install before they recorded their skill count as different, until you install again. It also names a folder whose `.pstack-orca.json` the installer did not write, which the installer leaves alone.
 
@@ -37,7 +76,7 @@ Outside Orca, `node scripts/place.mjs install` does the same. Its summary says, 
 - Tested on Windows with Claude Code coordinating and Codex and Antigravity as workers. Not yet tested there with Cursor or Grok, or for `setup-pstack` and `poteto-mode`.
 - The automatic update was tested on Windows on 2026-12-05, with Orca 1.4.291: installing 0.3.0 from Git over an install of pstack 0.15.46 made Orca start the plugin with no command run, the plugin brought all five agents to 0.15.51, and the status bar showed the item. The cases where it must write nothing were tested outside Orca, on Linux. Not yet tested: `orca plugin update` from one Git release to the next, and Orca starting the plugin by itself when Orca starts.
 - Tested on Linux in part, on 2026-12-04, on Ubuntu with Claude Code 2.1.336: the installer and the doctor on a real home and on scratch homes, and a typed `/interrogate` and `/poteto-mode`, which loaded their stubs in `claude -p`, in the Claude Code TUI inside an Orca terminal, and through stream-json input. Not yet tested on Linux: Codex, Antigravity, Cursor and Grok as agents, and `setup-pstack` from start to finish. Its install check was only applied on its own, through `claude -p`. Not yet tested on macOS.
-- pstack's own skills are manual, as in pstack: type the name. `setup-pstack` is the one exception upstream. `deslop` and the five skills by Matt Pocock are not manual, so their descriptions sit in every agent's skill list and an agent can load them on its own. In every agent's stubs, `poteto-mode`, `interrogate` and `poteto-help` also drop `disable-model-invocation: true` (and Codex's `allow_implicit_invocation: false` policy): `poteto-mode` and `interrogate` load directly from the user's words, and `poteto-help`'s stub lists the remaining manual skill names so any agent can locate `<pstack>/skills/<name>/SKILL.md` when the user mentions one mid-sentence without putting all 56 manual descriptions into every session.
+- pstack's own skills are manual, as in pstack: type the name. `setup-pstack` is the one exception upstream. `deslop` and the five skills by Matt Pocock are not manual, so their descriptions sit in every agent's skill list and an agent can load them on its own. In every agent's stubs, `poteto-mode`, `interrogate` and `poteto-help` also drop `disable-model-invocation: true` (and Codex's `allow_implicit_invocation: false` policy): `poteto-mode` and `interrogate` load directly from the user's words, and `poteto-help`'s stub lists the remaining manual skill names so any agent can locate `<pstack>/skills/<name>/SKILL.md` when the user mentions one mid-sentence without putting the full manual catalog into every session.
 
 ## Updating from the sources
 
